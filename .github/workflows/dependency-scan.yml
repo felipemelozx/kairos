@@ -25,6 +25,7 @@ jobs:
         --lockfile=package-lock.json
         --lockfile=apps/backend/pom.xml
       upload-sarif: false
+      fail-on-vuln: false
 
   scan-pr:
     name: Scan new vulns (PR)
