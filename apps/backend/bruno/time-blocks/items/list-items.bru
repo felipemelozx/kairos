@@ -1,0 +1,25 @@
+meta {
+  name: List Checklist Items
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/time-blocks/:timeBlockId/items
+  body: none
+  auth: none
+}
+
+params:path {
+  timeBlockId: PASTE_BLOCK_ID_HERE
+}
+
+docs {
+  # List Checklist Items
+
+  Lists checklist items for a time block owned by the authenticated user. Returns 200.
+
+  Requires ACCESS_TOKEN cookie (login/register first).
+
+  Returns 404 when the time block does not exist or does not belong to the user.
+}
