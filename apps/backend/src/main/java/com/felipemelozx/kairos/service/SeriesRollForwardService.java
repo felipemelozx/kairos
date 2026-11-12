@@ -34,6 +34,8 @@ public class SeriesRollForwardService {
     private final TimeBlockRepository timeBlockRepository;
     private final Clock clock;
 
+    public record RollForwardResult(int seriesChecked, int occurrencesCreated) {}
+
     @Autowired
     public SeriesRollForwardService(TimeBlockSeriesRepository seriesRepository,
             TimeBlockRepository timeBlockRepository) {
@@ -48,55 +50,75 @@ public class SeriesRollForwardService {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "0 0 3 * * *")
+    @Scheduled(cron = "${kairos.scheduling.roll-forward-cron:0 0 3 * * *}")
     @Transactional
     public void rollForward() {
-        int created = extendIndefiniteSeries();
-        log.info("Series roll-forward completed: {} occurrences created", created);
+        Instant startTimestamp = Instant.now(clock);
+        long startTimeMs = System.currentTimeMillis();
+        log.info("Starting series roll-forward at {}", startTimestamp);
+
+        RollForwardResult result = processRollForward();
+
+        long durationMs = System.currentTimeMillis() - startTimeMs;
+        log.info("Series roll-forward completed in {} ms: {} series checked, {} total occurrences created",
+                durationMs, result.seriesChecked(), result.occurrencesCreated());
     }
 
     int extendIndefiniteSeries() {
+        return processRollForward().occurrencesCreated();
+    }
+
+    RollForwardResult processRollForward() {
         LocalDate horizon = LocalDate.now(clock).plusMonths(12);
         Instant now = Instant.now(clock);
         int created = 0;
-        for (TimeBlockSeries series : seriesRepository.findByEndDateIsNullAndDeletedAtIsNull()) {
-            RecurrenceRule rule;
+        List<TimeBlockSeries> seriesList = seriesRepository.findByEndDateIsNullAndDeletedAtIsNull();
+        int seriesChecked = seriesList.size();
+
+        for (TimeBlockSeries series : seriesList) {
             try {
-                rule = RecurrenceRule.parseJson(series.getPattern());
-            } catch (IllegalArgumentException ex) {
-                log.warn("Skipping series with invalid pattern: id={}", series.getId());
-                continue;
-            }
-            Set<Instant> existing = timeBlockRepository
-                    .findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
-                            series.getId(), series.getUserId())
-                    .stream()
-                    .map(TimeBlock::getStartDateTime)
-                    .collect(Collectors.toSet());
-            List<TimeBlock> missing = new ArrayList<>();
-            for (LocalDate date : rule.datesBetween(series.getStartDate(), horizon)) {
-                Instant start = rule.startInstant(date);
-                if (existing.contains(start)) {
+                RecurrenceRule rule;
+                try {
+                    rule = RecurrenceRule.parseJson(series.getPattern());
+                } catch (IllegalArgumentException ex) {
+                    log.warn("Skipping series with invalid pattern: id={}", series.getId(), ex);
                     continue;
                 }
-                TimeBlock block = new TimeBlock();
-                block.setUserId(series.getUserId());
-                block.setTitle(series.getTitle());
-                block.setStartDateTime(start);
-                block.setEndDateTime(start.plusSeconds((long) rule.getDurationMinutes() * 60));
-                block.setProjectId(series.getProjectId());
-                block.setSeriesId(series.getId());
-                block.setOverride(false);
-                block.setCreatedAt(now);
-                missing.add(block);
-            }
-            if (!missing.isEmpty()) {
-                timeBlockRepository.saveAll(missing);
-                created += missing.size();
-                log.info("Series roll-forward extended series id={} with {} occurrences", series.getId(),
-                        missing.size());
+                Set<Instant> existing = timeBlockRepository
+                        .findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                                series.getId(), series.getUserId())
+                        .stream()
+                        .map(TimeBlock::getStartDateTime)
+                        .collect(Collectors.toSet());
+                List<TimeBlock> missing = new ArrayList<>();
+                for (LocalDate date : rule.datesBetween(series.getStartDate(), horizon)) {
+                    Instant start = rule.startInstant(date);
+                    if (existing.contains(start)) {
+                        continue;
+                    }
+                    TimeBlock block = new TimeBlock();
+                    block.setUserId(series.getUserId());
+                    block.setTitle(series.getTitle());
+                    block.setStartDateTime(start);
+                    block.setEndDateTime(start.plusSeconds((long) rule.getDurationMinutes() * 60));
+                    block.setProjectId(series.getProjectId());
+                    block.setSeriesId(series.getId());
+                    block.setOverride(false);
+                    block.setCreatedAt(now);
+                    missing.add(block);
+                }
+                if (!missing.isEmpty()) {
+                    timeBlockRepository.saveAll(missing);
+                    created += missing.size();
+                    log.info("Series roll-forward extended series id={} with {} occurrences", series.getId(),
+                            missing.size());
+                }
+            } catch (Exception ex) {
+                log.error("Failed to process roll-forward for series id={}: {}",
+                        series != null ? series.getId() : "null", ex.getMessage(), ex);
             }
         }
-        return created;
+        log.info("Checked {} indefinite series for roll-forward, created {} total occurrences", seriesChecked, created);
+        return new RollForwardResult(seriesChecked, created);
     }
 }
