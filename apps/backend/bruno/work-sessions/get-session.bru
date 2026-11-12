@@ -1,0 +1,28 @@
+meta {
+  name: Get Work Session
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/work-sessions/:sessionId
+  body: none
+  auth: none
+}
+
+params:path {
+  sessionId: PASTE_SESSION_ID_HERE
+}
+
+headers {
+  Content-Type: application/json
+}
+
+docs {
+  # Get Work Session
+
+  Returns a work session owned by the authenticated user. Returns 200.
+
+  Requires ACCESS_TOKEN cookie. Replace `sessionId` with the id returned by
+  "Log Work Session" (another user's id returns 404, never 403).
+}

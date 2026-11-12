@@ -1,0 +1,36 @@
+meta {
+  name: List Work Sessions
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/work-sessions
+  body: none
+  auth: none
+}
+
+params:query {
+  ~from: 2026-09-01T00:00:00Z
+  ~to: 2026-09-30T23:59:59Z
+  ~projectId: PASTE_PROJECT_ID_HERE
+}
+
+headers {
+  Content-Type: application/json
+}
+
+docs {
+  # List Work Sessions
+
+  Lists work sessions owned by the authenticated user, ordered by startedAt descending. Returns 200.
+
+  Requires ACCESS_TOKEN cookie (login/register first).
+
+  Optional query parameters:
+  - `from`: filter sessions where `startedAt >= from` (ISO-8601).
+  - `to`: filter sessions where `startedAt <= to` (ISO-8601).
+  - `projectId`: filter sessions matching this projectId.
+
+  Returns 400 when `to < from`.
+}

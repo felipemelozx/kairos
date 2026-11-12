@@ -1,0 +1,48 @@
+meta {
+  name: Log Work Session
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/work-sessions
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "startedAt": "2026-09-24T13:00:00Z",
+    "endedAt": "2026-09-24T13:45:00Z",
+    "durationMinutes": 45,
+    "projectId": null,
+    "timeBlockId": null,
+    "notes": "Deep focus on backend slice"
+  }
+}
+
+docs {
+  # Log Work Session
+
+  Logs a completed work session owned by the authenticated user. Returns 201.
+
+  Work sessions are immutable once created: NO update operation is supported.
+  Only deletion is allowed.
+
+  Requires ACCESS_TOKEN cookie (login/register first) + X-CSRF-Token header
+  (the `csrfToken` env var is auto-filled by the login/register/refresh
+  post-response script — never paste it manually).
+
+  Optional fields:
+  - `durationMinutes`: if omitted or <= 0, calculated automatically from `Duration.between(startedAt, endedAt)`.
+  - `projectId`: must exist, belong to user, and not be deleted (404 otherwise).
+  - `timeBlockId`: must exist, belong to user, and not be deleted (404 otherwise). If `projectId` is omitted and `timeBlock` has a `projectId`, it will be inherited automatically.
+  - `notes`: up to 1000 characters.
+
+  Returns 400 when `endedAt < startedAt` or validation constraints fail.
+}
