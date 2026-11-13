@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -77,13 +78,11 @@ public class SeriesRollForwardService {
 
         for (TimeBlockSeries series : seriesList) {
             try {
-                RecurrenceRule rule;
-                try {
-                    rule = RecurrenceRule.parseJson(series.getPattern());
-                } catch (IllegalArgumentException ex) {
-                    log.warn("Skipping series with invalid pattern: id={}", series.getId(), ex);
+                Optional<RecurrenceRule> maybeRule = parseRule(series);
+                if (maybeRule.isEmpty()) {
                     continue;
                 }
+                RecurrenceRule rule = maybeRule.get();
                 Set<Instant> existing = timeBlockRepository
                         .findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
                                 series.getId(), series.getUserId())
@@ -120,5 +119,14 @@ public class SeriesRollForwardService {
         }
         log.info("Checked {} indefinite series for roll-forward, created {} total occurrences", seriesChecked, created);
         return new RollForwardResult(seriesChecked, created);
+    }
+
+    private Optional<RecurrenceRule> parseRule(TimeBlockSeries series) {
+        try {
+            return Optional.of(RecurrenceRule.parseJson(series.getPattern()));
+        } catch (IllegalArgumentException ex) {
+            log.warn("Skipping series with invalid pattern: id={}", series.getId(), ex);
+            return Optional.empty();
+        }
     }
 }
