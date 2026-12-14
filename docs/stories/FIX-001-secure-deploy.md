@@ -33,6 +33,7 @@ AND deploy depende de CI verde
 - [x] .github/workflows/deploy-backend.yml
 - [x] apps/backend/pom.xml
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/config/RequiredSecretsValidator.java (NEW)
+- [x] apps/backend/src/test/java/com/felipemelozx/kairos/config/RequiredSecretsValidatorTest.java (NEW)
 - [x] apps/backend/src/main/resources/application-prod.properties (NEW)
 - [x] apps/backend/src/main/resources/application.yml
 - [x] docker-compose.yml
@@ -43,3 +44,4 @@ AND deploy depende de CI verde
 
 ## Validation
 - [x] Backend 165/165 verdes; Actuator adicionado; health /api/actuator/health alinhado em Dockerfile/nginx/workflow/docs
+- [x] RequiredSecretsValidatorTest: 14/14 verdes (JaCoCo 100% linhas e branches em RequiredSecretsValidator)
