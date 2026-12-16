@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -40,6 +41,8 @@ public class SeriesRollForwardService {
     private final TimeBlockRepository timeBlockRepository;
     private final Clock clock;
     private final ObjectProvider<SeriesRollForwardService> self;
+
+    public record RollForwardResult(int seriesChecked, int occurrencesCreated) {}
 
     @Autowired
     public SeriesRollForwardService(TimeBlockSeriesRepository seriesRepository,
@@ -65,18 +68,31 @@ public class SeriesRollForwardService {
         this(seriesRepository, timeBlockRepository, clock, null);
     }
 
-    @Scheduled(cron = "0 0 3 * * *")
+    @Scheduled(cron = "${kairos.scheduling.roll-forward-cron:0 0 3 * * *}")
     public void rollForward() {
-        int created = extendIndefiniteSeries();
-        log.info("Series roll-forward completed: {} occurrences created", created);
+        Instant startTimestamp = Instant.now(clock);
+        long startTimeMs = System.currentTimeMillis();
+        log.info("Starting series roll-forward at {}", startTimestamp);
+
+        RollForwardResult result = processRollForward();
+
+        long durationMs = System.currentTimeMillis() - startTimeMs;
+        log.info("Series roll-forward completed in {} ms: {} series checked, {} total occurrences created",
+                durationMs, result.seriesChecked(), result.occurrencesCreated());
     }
 
     int extendIndefiniteSeries() {
+        return processRollForward().occurrencesCreated();
+    }
+
+    RollForwardResult processRollForward() {
         LocalDate today = LocalDate.now(clock);
         LocalDate horizon12m = today.plusMonths(12);
         Instant now = Instant.now(clock);
         int created = 0;
         List<TimeBlockSeries> active = seriesRepository.findActiveForRollForward(today);
+        int seriesChecked = active.size();
+
         for (TimeBlockSeries series : active) {
             try {
                 if (self != null) {
@@ -88,9 +104,22 @@ public class SeriesRollForwardService {
                 log.warn("Roll-forward conflict for series id={}, continuing", series.getId());
             } catch (IllegalArgumentException ex) {
                 log.warn("Skipping series with invalid pattern: id={}", series.getId());
+            } catch (Exception ex) {
+                log.error("Failed to process roll-forward for series id={}: {}",
+                        series != null ? series.getId() : "null", ex.getMessage(), ex);
             }
         }
-        return created;
+        log.info("Checked {} active series for roll-forward, created {} total occurrences", seriesChecked, created);
+        return new RollForwardResult(seriesChecked, created);
+    }
+
+    private Optional<RecurrenceRule> parseRule(TimeBlockSeries series) {
+        try {
+            return Optional.of(RecurrenceRule.parseJson(series.getPattern()));
+        } catch (IllegalArgumentException ex) {
+            log.warn("Skipping series with invalid pattern: id={}", series.getId(), ex);
+            return Optional.empty();
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -100,13 +129,11 @@ public class SeriesRollForwardService {
             return 0;
         }
         TimeBlockSeries series = maybe.get();
-        RecurrenceRule rule;
-        try {
-            rule = RecurrenceRule.parseJson(series.getPattern());
-        } catch (IllegalArgumentException ex) {
-            log.warn("Skipping series with invalid pattern: id={}", series.getId());
+        Optional<RecurrenceRule> maybeRule = parseRule(series);
+        if (maybeRule.isEmpty()) {
             return 0;
         }
+        RecurrenceRule rule = maybeRule.get();
         if (rule.getType() == RecurrenceRule.Type.SINGLE) {
             return 0;
         }

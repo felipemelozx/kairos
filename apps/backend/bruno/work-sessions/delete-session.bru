@@ -1,0 +1,32 @@
+meta {
+  name: Delete Work Session
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/work-sessions/:sessionId
+  body: none
+  auth: none
+}
+
+params:path {
+  sessionId: PASTE_SESSION_ID_HERE
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+docs {
+  # Delete Work Session
+
+  Physically deletes a work session owned by the authenticated user. Returns 200.
+
+  Requires ACCESS_TOKEN cookie + X-CSRF-Token header
+  (the `csrfToken` env var is auto-filled by the login/register/refresh
+  post-response script — never paste it manually).
+
+  Returns 404 when the session does not belong to the user.
+}

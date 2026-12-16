@@ -101,6 +101,45 @@ IDs de outro usuário retornam 404 (owner scoping, nunca 403).
 
 IDs de outro usuário retornam 404 (owner scoping, nunca 403).
 
+### Checklist Items
+
+> Requer ACCESS_TOKEN cookie (login/register primeiro). Requests de escrita
+> (`POST`/`PATCH`/`DELETE`) exigem também o header `X-CSRF-Token` — a variável
+> de ambiente `csrfToken` é preenchida automaticamente pelo script de
+> pós-resposta do login/register/refresh. Nunca cole o valor manualmente.
+
+- **List Checklist Items** - `GET /api/time-blocks/:timeBlockId/items` → 200
+  - Retorna itens ordenados por `createdAt` ascendente
+  - 404 se time block não existe ou não pertence ao usuário
+- **Create Checklist Item** - `POST /api/time-blocks/:timeBlockId/items` → 201
+  - Body: `title` (obrigatório, max 255)
+  - 400 se validação falhar, 404 se time block não pertence ao usuário
+- **Update Checklist Item** - `PATCH /api/time-blocks/:timeBlockId/items/:itemId` → 200 (partial update)
+  - Body: `title` (max 255, opcional), `done` (boolean, opcional)
+  - 400 se validação falhar, 404 se time block ou item não pertence ao usuário
+- **Delete Checklist Item** - `DELETE /api/time-blocks/:timeBlockId/items/:itemId` → 200
+  - 404 se time block ou item não pertence ao usuário
+
+### Work Sessions
+
+> Requer ACCESS_TOKEN cookie (login/register primeiro). Requests de escrita
+> (`POST`/`DELETE`) exigem também o header `X-CSRF-Token` — a variável
+> de ambiente `csrfToken` é preenchida automaticamente pelo script de
+> pós-resposta do login/register/refresh. Nunca cole o valor manualmente.
+> Sessões de trabalho são imutáveis após o log: nenhuma operação de update/edição é suportada;
+> apenas deleção física é permitida.
+
+- **Log Work Session** - `POST /api/work-sessions` → 201
+  - Body: `startedAt`, `endedAt` (ISO-8601, obrigatórios), `durationMinutes` (opcional, calculado automaticamente se omitido/<=0), `projectId` (opcional), `timeBlockId` (opcional), `notes` (max 1000, opcional)
+  - 400 se `endedAt < startedAt`, 404 se `projectId` ou `timeBlockId` não pertencer ao usuário
+- **List Work Sessions** - `GET /api/work-sessions?from=...&to=...&projectId=...` → 200
+  - Filtros opcionais por intervalo e projeto, ordenados por `startedAt` decrescente
+  - 400 se `to < from`
+- **Get Work Session** - `GET /api/work-sessions/:sessionId` → 200/404
+- **Delete Work Session** - `DELETE /api/work-sessions/:sessionId` → 200 (physical delete)
+
+IDs de outro usuário retornam 404 (owner scoping, nunca 403).
+
 ## Como Usar
 
 ### 1. Registrar usuário

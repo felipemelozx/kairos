@@ -10,11 +10,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.scheduling.annotation.Scheduled;
 
+import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,6 +61,7 @@ class SeriesRollForwardServiceTest {
 
         // Incremental: window starts 2026-09-02, horizon 2027-09-25 -> capped at 366 new.
         assertThat(created).isEqualTo(366);
+        @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TimeBlock>> blocks = ArgumentCaptor.forClass(List.class);
         verify(timeBlockRepository).saveAll(blocks.capture());
         assertThat(blocks.getValue()).hasSize(366);
@@ -115,6 +119,40 @@ class SeriesRollForwardServiceTest {
     }
 
     @Test
+    void shouldHaveConfiguredCronAnnotationOnRollForwardMethod() throws NoSuchMethodException {
+        Method method = SeriesRollForwardService.class.getMethod("rollForward");
+        Scheduled scheduled = method.getAnnotation(Scheduled.class);
+
+        assertThat(scheduled).isNotNull();
+        assertThat(scheduled.cron()).isEqualTo("${kairos.scheduling.roll-forward-cron:0 0 3 * * *}");
+    }
+
+    @Test
+    void shouldExecuteRollForwardCronMethodSuccessfully() {
+        TimeBlockSeries series = indefiniteSeries("DAILY", LocalDate.parse("2026-09-24"));
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25"))).thenReturn(List.of(series));
+        when(seriesRepository.findById(series.getId())).thenReturn(Optional.of(series));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                series.getId(), series.getUserId())).thenReturn(Collections.emptyList());
+
+        rollForwardService.rollForward();
+
+        verify(timeBlockRepository).saveAll(any());
+    }
+
+    @Test
+    void shouldHandleEmptySeriesListGracefully() {
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(Collections.emptyList());
+
+        rollForwardService.rollForward();
+
+        int created = rollForwardService.extendIndefiniteSeries();
+        assertThat(created).isZero();
+        verify(timeBlockRepository, never()).saveAll(any());
+    }
+
+    @Test
     void shouldSkipDeletedOrMissingSeries() {
         TimeBlockSeries deleted = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
         deleted.setDeletedAt(FIXED_NOW);
@@ -128,6 +166,51 @@ class SeriesRollForwardServiceTest {
 
         assertThat(created).isZero();
         verify(timeBlockRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldContinueProcessingWhenOneSeriesHasCorruptedPattern() {
+        TimeBlockSeries corruptedSeries = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
+        corruptedSeries.setPattern("{invalid-json-pattern");
+
+        TimeBlockSeries validSeries = indefiniteSeries("DAILY", LocalDate.parse("2026-09-25"));
+        validSeries.setEndDate(LocalDate.parse("2026-09-25"));
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(List.of(corruptedSeries, validSeries));
+        when(seriesRepository.findById(corruptedSeries.getId())).thenReturn(Optional.of(corruptedSeries));
+        when(seriesRepository.findById(validSeries.getId())).thenReturn(Optional.of(validSeries));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                validSeries.getId(), validSeries.getUserId())).thenReturn(Collections.emptyList());
+
+        SeriesRollForwardService.RollForwardResult result = rollForwardService.processRollForward();
+
+        assertThat(result.seriesChecked()).isEqualTo(2);
+        assertThat(result.occurrencesCreated()).isEqualTo(1);
+        verify(timeBlockRepository).saveAll(any());
+    }
+
+    @Test
+    void shouldSafelyHandleUnexpectedExceptionInSeriesProcessing() {
+        TimeBlockSeries failingSeries = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
+        TimeBlockSeries healthySeries = indefiniteSeries("DAILY", LocalDate.parse("2026-09-25"));
+        healthySeries.setEndDate(LocalDate.parse("2026-09-25"));
+
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(List.of(failingSeries, healthySeries));
+        when(seriesRepository.findById(failingSeries.getId())).thenReturn(Optional.of(failingSeries));
+        when(seriesRepository.findById(healthySeries.getId())).thenReturn(Optional.of(healthySeries));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                failingSeries.getId(), failingSeries.getUserId()))
+                .thenThrow(new RuntimeException("Simulated repository failure"));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                healthySeries.getId(), healthySeries.getUserId()))
+                .thenReturn(Collections.emptyList());
+
+        SeriesRollForwardService.RollForwardResult result = rollForwardService.processRollForward();
+
+        assertThat(result.seriesChecked()).isEqualTo(2);
+        assertThat(result.occurrencesCreated()).isEqualTo(1);
+        verify(timeBlockRepository).saveAll(any());
     }
 
     @Test
