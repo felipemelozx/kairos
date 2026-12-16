@@ -141,16 +141,7 @@ public class SeriesRollForwardService {
             if (existing.contains(start)) {
                 continue;
             }
-            TimeBlock block = new TimeBlock();
-            block.setUserId(series.getUserId());
-            block.setTitle(series.getTitle());
-            block.setStartDateTime(start);
-            block.setEndDateTime(start.plusSeconds((long) rule.getDurationMinutes() * 60));
-            block.setProjectId(series.getProjectId());
-            block.setSeriesId(series.getId());
-            block.setOverride(false);
-            block.setCreatedAt(now);
-            missing.add(block);
+            missing.add(TimeBlockSeriesService.buildOccurrence(series.getUserId(), series, rule, start, now));
         }
         if (!missing.isEmpty()) {
             timeBlockRepository.saveAll(missing);

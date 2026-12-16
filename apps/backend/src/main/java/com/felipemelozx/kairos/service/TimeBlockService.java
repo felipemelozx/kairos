@@ -24,6 +24,8 @@ public class TimeBlockService {
 
     private static final Logger log = LoggerFactory.getLogger(TimeBlockService.class);
     private static final int MAX_TITLE_LENGTH = 200;
+    private static final String SERIES_OCCURRENCE_MANAGED_MSG =
+            "Series occurrences are managed via /api/time-block-series (single-occurrence edit is out of scope)";
 
     private final TimeBlockRepository timeBlockRepository;
     private final ProjectRepository projectRepository;
@@ -123,8 +125,7 @@ public class TimeBlockService {
         }
         TimeBlock block = maybeBlock.get();
         if (block.getSeriesId() != null) {
-            return Result.err(ErrorCode.INVALID_SERIES_RANGE,
-                    "Series occurrences are managed via /api/time-block-series (single-occurrence edit is out of scope)");
+            return Result.err(ErrorCode.INVALID_SERIES_RANGE, SERIES_OCCURRENCE_MANAGED_MSG);
         }
 
         if (request.title() != null) {
@@ -176,8 +177,7 @@ public class TimeBlockService {
             return Result.err(ErrorCode.NOT_FOUND, "Time block not found");
         }
         if (existing.get().getSeriesId() != null) {
-            return Result.err(ErrorCode.INVALID_SERIES_RANGE,
-                    "Series occurrences are managed via /api/time-block-series (single-occurrence edit is out of scope)");
+            return Result.err(ErrorCode.INVALID_SERIES_RANGE, SERIES_OCCURRENCE_MANAGED_MSG);
         }
 
         timeBlockRepository.softDeleteByIdAndUserId(id, userId, Instant.now());
