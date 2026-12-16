@@ -1,0 +1,41 @@
+meta {
+  name: Update Checklist Item
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/api/time-blocks/:timeBlockId/items/:itemId
+  body: json
+  auth: none
+}
+
+params:path {
+  timeBlockId: PASTE_BLOCK_ID_HERE
+  itemId: PASTE_ITEM_ID_HERE
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "title": "Review PR comments (completed)",
+    "done": true
+  }
+}
+
+docs {
+  # Update Checklist Item
+
+  Partial update — send only the fields to change (`title`, `done`). Returns 200.
+
+  Requires ACCESS_TOKEN cookie (login/register first) + X-CSRF-Token header
+  (the `csrfToken` env var is auto-filled by the login/register/refresh
+  post-response script — never paste it manually).
+
+  Returns 400 when title exceeds 255 characters, and 404 when the time block
+  or item does not exist or does not belong to the user.
+}

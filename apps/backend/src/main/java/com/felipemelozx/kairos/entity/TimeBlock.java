@@ -2,8 +2,6 @@ package com.felipemelozx.kairos.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
@@ -14,14 +12,7 @@ import java.util.UUID;
 @Table(name = "time_blocks", indexes = {
     @Index(name = "idx_timeblocks_user_range", columnList = "user_id, start_datetime, end_datetime")
 })
-public class TimeBlock {
-
-    @Id
-    @GeneratedValue
-    private UUID id;
-
-    @Column(name = "user_id", nullable = false)
-    private UUID userId;
+public class TimeBlock extends OwnedEntity {
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -41,30 +32,8 @@ public class TimeBlock {
     @Column(name = "is_override", nullable = false)
     private boolean override;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "deleted_at")
-    private Instant deletedAt;
-
     public TimeBlock() {
         // Required by JPA/Hibernate
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    public UUID getUserId() {
-        return userId;
-    }
-
-    public void setUserId(UUID userId) {
-        this.userId = userId;
     }
 
     public String getTitle() {
@@ -113,21 +82,5 @@ public class TimeBlock {
 
     public void setOverride(boolean override) {
         this.override = override;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Instant getDeletedAt() {
-        return deletedAt;
-    }
-
-    public void setDeletedAt(Instant deletedAt) {
-        this.deletedAt = deletedAt;
     }
 }

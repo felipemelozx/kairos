@@ -1,0 +1,33 @@
+meta {
+  name: Delete Checklist Item
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/time-blocks/:timeBlockId/items/:itemId
+  body: none
+  auth: none
+}
+
+params:path {
+  timeBlockId: PASTE_BLOCK_ID_HERE
+  itemId: PASTE_ITEM_ID_HERE
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+docs {
+  # Delete Checklist Item
+
+  Hard deletes the checklist item. Returns 200.
+
+  Requires ACCESS_TOKEN cookie (login/register first) + X-CSRF-Token header
+  (the `csrfToken` env var is auto-filled by the login/register/refresh
+  post-response script — never paste it manually).
+
+  Returns 404 when the time block or item does not exist or does not belong to the user.
+}

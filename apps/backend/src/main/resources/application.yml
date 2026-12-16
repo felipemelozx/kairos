@@ -2,6 +2,15 @@ server:
   servlet:
     context-path: /api
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 spring:
   application:
     name: kairos
@@ -26,3 +35,8 @@ app:
     csrf:
       secret: ${CSRF_SECRET:default-csrf-secret-change-in-production-min-256-bits}
       expiry-ms: 900000
+
+kairos:
+  scheduling:
+    roll-forward-cron: ${KAIROS_ROLL_FORWARD_CRON:0 0 3 * * *}
+

@@ -46,6 +46,14 @@ jobs:
 
       - name: Upload Trivy results to Code Scanning
         uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
         if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
         with:
           sarif_file: trivy-results.sarif
+
+      - name: Upload Trivy SARIF artifact
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
+        with:
+          name: trivy-results
+          path: trivy-results.sarif
