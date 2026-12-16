@@ -287,6 +287,45 @@ class TimeBlockServiceTest {
     }
 
     @Test
+    void shouldCreateBlockWithOwnedSeriesId() {
+        UUID userId = UUID.randomUUID();
+        UUID seriesId = UUID.randomUUID();
+        com.felipemelozx.kairos.repository.TimeBlockSeriesRepository seriesRepository =
+                org.mockito.Mockito.mock(com.felipemelozx.kairos.repository.TimeBlockSeriesRepository.class);
+        com.felipemelozx.kairos.entity.TimeBlockSeries series = new com.felipemelozx.kairos.entity.TimeBlockSeries();
+        series.setId(seriesId);
+        series.setUserId(userId);
+        when(seriesRepository.findByIdAndUserIdAndDeletedAtIsNull(seriesId, userId))
+                .thenReturn(Optional.of(series));
+        when(timeBlockRepository.save(any(TimeBlock.class))).thenAnswer(invocation -> {
+            TimeBlock saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        TimeBlockService scoped = new TimeBlockService(timeBlockRepository, projectRepository, seriesRepository);
+        CreateTimeBlockRequest request = new CreateTimeBlockRequest("Linked",
+                Instant.parse("2026-10-01T09:00:00Z"), Instant.parse("2026-10-01T10:00:00Z"), null, seriesId);
+
+        TimeBlockResponse response = assertOk(scoped.create(userId, request));
+
+        assertThat(response.seriesId()).isEqualTo(seriesId);
+        verify(timeBlockRepository).save(any(TimeBlock.class));
+    }
+
+    @Test
+    void shouldRejectSeriesIdWhenSeriesRepositoryNotConfigured() {
+        UUID userId = UUID.randomUUID();
+        TimeBlockService legacy = new TimeBlockService(timeBlockRepository, projectRepository);
+        CreateTimeBlockRequest request = new CreateTimeBlockRequest("Unscoped",
+                Instant.parse("2026-10-01T09:00:00Z"), Instant.parse("2026-10-01T10:00:00Z"), null, UUID.randomUUID());
+
+        AppError error = assertErr(legacy.create(userId, request));
+
+        assertThat(error.code()).isEqualTo("NOT_FOUND");
+        verify(timeBlockRepository, never()).save(any(TimeBlock.class));
+    }
+
+    @Test
     void shouldRejectUpdateAndDeleteOfSeriesOccurrence() {
         UUID userId = UUID.randomUUID();
         TimeBlock block = storedBlock(userId, "Series occurrence");

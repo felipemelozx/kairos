@@ -89,4 +89,43 @@ class RecurrenceRuleTest {
         assertThatThrownBy(() -> RecurrenceRule.parseJson("not-json"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void shouldRejectIntervalExceedingMax() {
+        assertThatThrownBy(() -> RecurrenceRule.parse(
+                new SeriesPatternRequest("DAILY_INTERVAL", RecurrenceRule.MAX_INTERVAL + 1, null, "09:00", 60)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldRejectDatesOutsideAllowedBounds() {
+        RecurrenceRule rule = RecurrenceRule.parse(
+                new SeriesPatternRequest("DAILY", null, null, "09:00", 60));
+
+        assertThatThrownBy(() -> rule.datesBetween(LocalDate.of(1999, 12, 31), LocalDate.of(2026, 1, 1)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> rule.datesBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2101, 1, 1)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldCapDailyIntervalAtMaxOccurrences() {
+        RecurrenceRule rule = RecurrenceRule.parse(
+                new SeriesPatternRequest("DAILY_INTERVAL", 2, null, "09:00", 60));
+
+        List<LocalDate> dates = rule.datesBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2035, 1, 1));
+
+        assertThat(dates).hasSize(RecurrenceRule.MAX_OCCURRENCES);
+    }
+
+    @Test
+    void shouldCapDayScanIterationsForSparseWeeklyRule() {
+        RecurrenceRule rule = RecurrenceRule.parse(
+                new SeriesPatternRequest("WEEKLY_WEEKDAYS", null, List.of(1), "09:00", 60));
+
+        List<LocalDate> dates = rule.datesBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2040, 1, 1));
+
+        assertThat(dates.size()).isLessThan(RecurrenceRule.MAX_OCCURRENCES);
+        assertThat(dates).isNotEmpty();
+    }
 }

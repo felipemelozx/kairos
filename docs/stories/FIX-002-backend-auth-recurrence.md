@@ -48,9 +48,11 @@ THEN 400 com envelope ApiResponse, nunca 500
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/service/AuthService.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/service/RecurrenceRule.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/service/SeriesRollForwardService.java
+- [x] apps/backend/src/main/java/com/felipemelozx/kairos/service/TimeBlockSeriesService.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/security/jwt/JwtCookieAuthenticationFilter.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/repository/UserRepository.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/repository/TimeBlockSeriesRepository.java
+- [x] apps/backend/src/main/java/com/felipemelozx/kairos/entity/OwnedEntity.java (NEW)
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/entity/TimeBlock.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/entity/Project.java
 - [x] apps/backend/src/main/java/com/felipemelozx/kairos/entity/TimeBlockSeries.java
@@ -60,6 +62,10 @@ THEN 400 com envelope ApiResponse, nunca 500
 - [x] apps/backend/src/main/resources/db/migration/V7__Reconcile_series_and_locking.sql (NEW)
 - [x] apps/backend/src/test/java/com/felipemelozx/kairos/service/TimeBlockServiceTest.java
 - [x] apps/backend/src/test/java/com/felipemelozx/kairos/service/SeriesRollForwardServiceTest.java
+- [x] apps/backend/src/test/java/com/felipemelozx/kairos/service/AuthServiceTest.java
+- [x] apps/backend/src/test/java/com/felipemelozx/kairos/service/RecurrenceRuleTest.java
+- [x] apps/backend/src/test/java/com/felipemelozx/kairos/exception/GlobalExceptionHandlerTest.java (NEW)
+- [x] apps/backend/src/test/java/com/felipemelozx/kairos/security/jwt/JwtCookieAuthenticationFilterTest.java (NEW)
 
 ## Validation
 - [x] Backend 165/165 verdes (incl. novos testes seriesId cross-user, ocorrência de série, roll-forward incremental)

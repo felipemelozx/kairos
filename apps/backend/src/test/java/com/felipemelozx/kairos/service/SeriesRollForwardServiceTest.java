@@ -114,6 +114,103 @@ class SeriesRollForwardServiceTest {
         verify(timeBlockRepository, never()).saveAll(any());
     }
 
+    @Test
+    void shouldSkipDeletedOrMissingSeries() {
+        TimeBlockSeries deleted = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
+        deleted.setDeletedAt(FIXED_NOW);
+        TimeBlockSeries missing = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(List.of(deleted, missing));
+        when(seriesRepository.findById(deleted.getId())).thenReturn(Optional.of(deleted));
+        when(seriesRepository.findById(missing.getId())).thenReturn(Optional.empty());
+
+        int created = rollForwardService.extendIndefiniteSeries();
+
+        assertThat(created).isZero();
+        verify(timeBlockRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldRespectFiniteEndDateBeforeHorizonAndSkipWhenAlreadyAtEnd() {
+        TimeBlockSeries series = indefiniteSeries("DAILY", LocalDate.parse("2026-09-25"));
+        series.setEndDate(LocalDate.parse("2026-09-27"));
+        series.setVersion(1L);
+        assertThat(series.getVersion()).isEqualTo(1L);
+
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(List.of(series));
+        when(seriesRepository.findById(series.getId())).thenReturn(Optional.of(series));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                series.getId(), series.getUserId())).thenReturn(List.of());
+
+        int created = rollForwardService.extendIndefiniteSeries();
+
+        assertThat(created).isEqualTo(3);
+
+        // Now mark up to endDate as materialized -> windowStart > horizon -> 0 created
+        TimeBlock last = storedBlock(series, Instant.parse("2026-09-27T09:00:00Z"));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                series.getId(), series.getUserId())).thenReturn(List.of(last));
+
+        assertThat(rollForwardService.extendIndefiniteSeries()).isZero();
+    }
+
+    @Test
+    void shouldUseSelfProxyAndContinueAfterDataIntegrityViolation() {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<SeriesRollForwardService> provider =
+                org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        SeriesRollForwardService proxied = new SeriesRollForwardService(
+                seriesRepository, timeBlockRepository, FIXED_CLOCK, provider);
+        SeriesRollForwardService delegate = org.mockito.Mockito.mock(SeriesRollForwardService.class);
+        when(provider.getObject()).thenReturn(delegate);
+
+        TimeBlockSeries conflictSeries = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
+        TimeBlockSeries okSeries = indefiniteSeries("DAILY", LocalDate.parse("2026-09-01"));
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(List.of(conflictSeries, okSeries));
+        when(delegate.extendOneSeries(conflictSeries.getId(), LocalDate.parse("2027-09-25"), FIXED_NOW))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("dup"));
+        when(delegate.extendOneSeries(okSeries.getId(), LocalDate.parse("2027-09-25"), FIXED_NOW))
+                .thenReturn(5);
+
+        int created = proxied.extendIndefiniteSeries();
+
+        assertThat(created).isEqualTo(5);
+    }
+
+    @Test
+    void shouldReturnZeroWhenNoDatesMatchRemainingWindow() {
+        // 2026-09-25 is Friday (day 5); series asks only for Monday (day 1) ending 2026-09-26
+        TimeBlockSeries series = indefiniteSeries("WEEKLY_WEEKDAYS", LocalDate.parse("2026-09-25"));
+        series.setEndDate(LocalDate.parse("2026-09-26"));
+        series.setPattern("{\"type\":\"WEEKLY_WEEKDAYS\",\"weekdays\":[1],\"time\":\"09:00\",\"durationMinutes\":60}");
+        when(seriesRepository.findActiveForRollForward(LocalDate.parse("2026-09-25")))
+                .thenReturn(List.of(series));
+        when(seriesRepository.findById(series.getId())).thenReturn(Optional.of(series));
+        when(timeBlockRepository.findBySeriesIdAndUserIdAndDeletedAtIsNullOrderByStartDateTimeAsc(
+                series.getId(), series.getUserId())).thenReturn(List.of());
+
+        int created = rollForwardService.extendIndefiniteSeries();
+
+        assertThat(created).isZero();
+        verify(timeBlockRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldConstructWithDefaultClockAndProvider() {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<SeriesRollForwardService> provider =
+                org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        SeriesRollForwardService service = new SeriesRollForwardService(
+                seriesRepository, timeBlockRepository, provider);
+        when(seriesRepository.findActiveForRollForward(any(LocalDate.class))).thenReturn(List.of());
+
+        service.rollForward();
+
+        verify(seriesRepository).findActiveForRollForward(any(LocalDate.class));
+    }
+
     private TimeBlockSeries indefiniteSeries(String type, LocalDate start) {
         TimeBlockSeries series = new TimeBlockSeries();
         series.setId(UUID.randomUUID());
