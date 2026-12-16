@@ -182,6 +182,62 @@ class AuthServiceTest {
         verify(userRepository).findByEmailAndActiveIsTrue("google@example.com");
     }
 
+    @Test
+    void shouldRotateRefreshTokenForActiveUser() {
+        User user = createUser("active@example.com", "hash", "Active");
+        user.setTokenVersion(1);
+        when(jwtService.validateToken("refresh-jwt")).thenReturn(true);
+        when(jwtService.isRefreshToken("refresh-jwt")).thenReturn(true);
+        when(jwtService.getUserIdFromToken("refresh-jwt")).thenReturn(user.getId().toString());
+        when(jwtService.getTokenVersionFromToken("refresh-jwt")).thenReturn(1);
+        when(userRepository.findByIdForUpdateAndActiveIsTrue(user.getId())).thenReturn(Optional.of(user));
+
+        AuthService.RotatedSession rotated = assertOk(authService.rotateRefreshToken("refresh-jwt"));
+
+        assertThat(rotated.userId()).isEqualTo(user.getId());
+        assertThat(rotated.tokenVersion()).isEqualTo(2);
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldRejectRefreshTokenForInactiveUser() {
+        UUID userId = UUID.randomUUID();
+        when(jwtService.validateToken("refresh-jwt")).thenReturn(true);
+        when(jwtService.isRefreshToken("refresh-jwt")).thenReturn(true);
+        when(jwtService.getUserIdFromToken("refresh-jwt")).thenReturn(userId.toString());
+        when(jwtService.getTokenVersionFromToken("refresh-jwt")).thenReturn(0);
+        when(userRepository.findByIdForUpdateAndActiveIsTrue(userId)).thenReturn(Optional.empty());
+
+        AppError error = assertErr(authService.rotateRefreshToken("refresh-jwt"));
+
+        assertThat(error.code()).isEqualTo("UNAUTHORIZED");
+    }
+
+    @Test
+    void shouldFindActiveUserByIdAndRejectInactive() {
+        User user = createUser("me@example.com", "hash", "Me");
+        when(userRepository.findByIdAndActiveIsTrue(user.getId())).thenReturn(Optional.of(user));
+        UUID inactiveId = UUID.randomUUID();
+        when(userRepository.findByIdAndActiveIsTrue(inactiveId)).thenReturn(Optional.empty());
+
+        User found = assertOk(authService.findUserById(user.getId()));
+        AppError notFound = assertErr(authService.findUserById(inactiveId));
+
+        assertThat(found.getId()).isEqualTo(user.getId());
+        assertThat(notFound.code()).isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    void shouldHandleNullFieldsInAuthRequestRecords() {
+        com.felipemelozx.kairos.dto.request.LoginRequest login =
+                new com.felipemelozx.kairos.dto.request.LoginRequest(null, "secret");
+        RegisterRequest register = new RegisterRequest(null, "secret123", null);
+
+        assertThat(login.email()).isNull();
+        assertThat(register.email()).isNull();
+        assertThat(register.name()).isNull();
+    }
+
     private <T> T assertOk(Result<T> result) {
         assertThat(result).isInstanceOf(Result.Ok.class);
         return ((Result.Ok<T>) result).value();

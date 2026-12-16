@@ -209,19 +209,23 @@ public class TimeBlockSeriesService {
         List<TimeBlock> occurrences = new ArrayList<>();
         Instant now = Instant.now(clock);
         for (LocalDate date : rule.datesBetween(from, to)) {
-            Instant start = rule.startInstant(date);
-            TimeBlock block = new TimeBlock();
-            block.setUserId(userId);
-            block.setTitle(series.getTitle());
-            block.setStartDateTime(start);
-            block.setEndDateTime(start.plusSeconds((long) rule.getDurationMinutes() * 60));
-            block.setProjectId(series.getProjectId());
-            block.setSeriesId(series.getId());
-            block.setOverride(false);
-            block.setCreatedAt(now);
-            occurrences.add(block);
+            occurrences.add(buildOccurrence(userId, series, rule, rule.startInstant(date), now));
         }
         return occurrences;
+    }
+
+    static TimeBlock buildOccurrence(UUID userId, TimeBlockSeries series, RecurrenceRule rule,
+            Instant start, Instant createdAt) {
+        TimeBlock block = new TimeBlock();
+        block.setUserId(userId);
+        block.setTitle(series.getTitle());
+        block.setStartDateTime(start);
+        block.setEndDateTime(start.plusSeconds((long) rule.getDurationMinutes() * 60));
+        block.setProjectId(series.getProjectId());
+        block.setSeriesId(series.getId());
+        block.setOverride(false);
+        block.setCreatedAt(createdAt);
+        return block;
     }
 
     private Result<Void> validateTitle(String title) {
