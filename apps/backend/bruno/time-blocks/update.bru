@@ -31,6 +31,11 @@ docs {
   Partial update — send only the fields to change
   (`title`, `startDateTime`, `endDateTime`, `projectId`). Returns 200.
 
+  When updating a single occurrence that belongs to a recurring series
+  (`seriesId != null`), the block is detached from the series (`seriesId = null`)
+  and marked as a standalone override (`isOverride = true`), leaving the rest
+  of the series untouched.
+
   Requires ACCESS_TOKEN cookie + X-CSRF-Token header
   (the `csrfToken` env var is auto-filled by the login/register/refresh
   post-response script — never paste it manually).

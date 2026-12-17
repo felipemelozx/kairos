@@ -24,6 +24,9 @@ docs {
 
   Soft delete — the block leaves the list but history is preserved. Returns 200.
 
+  Allows soft-deleting a single occurrence even when it belongs to a recurring
+  series (`seriesId != null`), leaving the remaining occurrences of the series untouched.
+
   Requires ACCESS_TOKEN cookie + X-CSRF-Token header
   (the `csrfToken` env var is auto-filled by the login/register/refresh
   post-response script — never paste it manually).

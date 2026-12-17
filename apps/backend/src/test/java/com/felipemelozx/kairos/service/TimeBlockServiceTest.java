@@ -326,19 +326,35 @@ class TimeBlockServiceTest {
     }
 
     @Test
-    void shouldRejectUpdateAndDeleteOfSeriesOccurrence() {
+    void shouldMarkBlockAsOverrideAndDetachFromSeriesOnSingleOccurrenceUpdate() {
+        UUID userId = UUID.randomUUID();
+        TimeBlock block = storedBlock(userId, "Series occurrence");
+        block.setSeriesId(UUID.randomUUID());
+        when(timeBlockRepository.findByIdAndUserIdAndDeletedAtIsNull(block.getId(), userId))
+                .thenReturn(Optional.of(block));
+        when(timeBlockRepository.save(any(TimeBlock.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TimeBlockResponse result = assertOk(timeBlockService.update(block.getId(), userId,
+                new UpdateTimeBlockRequest("Renamed", null, null, null)));
+
+        assertThat(result.title()).isEqualTo("Renamed");
+        assertThat(result.isOverride()).isTrue();
+        assertThat(result.seriesId()).isNull();
+        verify(timeBlockRepository).save(any(TimeBlock.class));
+    }
+
+    @Test
+    void shouldAllowSoftDeleteOfSingleSeriesOccurrence() {
         UUID userId = UUID.randomUUID();
         TimeBlock block = storedBlock(userId, "Series occurrence");
         block.setSeriesId(UUID.randomUUID());
         when(timeBlockRepository.findByIdAndUserIdAndDeletedAtIsNull(block.getId(), userId))
                 .thenReturn(Optional.of(block));
 
-        AppError updateErr = assertErr(timeBlockService.update(block.getId(), userId,
-                new UpdateTimeBlockRequest("Renamed", null, null, null)));
-        AppError deleteErr = assertErr(timeBlockService.softDelete(block.getId(), userId));
+        Result<Void> result = timeBlockService.softDelete(block.getId(), userId);
 
-        assertThat(updateErr.code()).isEqualTo("INVALID_SERIES_RANGE");
-        assertThat(deleteErr.code()).isEqualTo("INVALID_SERIES_RANGE");
+        assertThat(result.isOk()).isTrue();
+        verify(timeBlockRepository).softDeleteByIdAndUserId(any(UUID.class), any(UUID.class), any(Instant.class));
     }
 
     private TimeBlock storedBlock(UUID userId, String title) {
