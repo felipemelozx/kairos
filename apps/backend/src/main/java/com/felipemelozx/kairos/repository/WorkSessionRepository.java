@@ -16,6 +16,9 @@ public interface WorkSessionRepository extends JpaRepository<WorkSession, UUID> 
 
     List<WorkSession> findByUserIdOrderByStartedAtDesc(UUID userId);
 
+    List<WorkSession> findByUserIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(
+            UUID userId, Instant from, Instant toExclusive);
+
     @Query("SELECT ws FROM WorkSession ws WHERE ws.userId = :userId " +
            "AND (:projectId IS NULL OR ws.projectId = :projectId) " +
            "AND (:from IS NULL OR ws.startedAt >= :from) " +

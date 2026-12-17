@@ -1,0 +1,32 @@
+meta {
+  name: Get Review Metrics
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/metrics/review?startDate=2026-09-18&endDate=2026-09-24
+  body: none
+  auth: none
+}
+
+params:query {
+  startDate: 2026-09-18
+  endDate: 2026-09-24
+}
+
+headers {
+  Content-Type: application/json
+}
+
+docs {
+  # Get Review Metrics
+
+  Returns planned vs executed review metrics (totals, active days, streaks,
+  daily breakdown, and project breakdown) for the authenticated user within
+  the inclusive UTC date range [startDate, endDate].
+
+  Requires ACCESS_TOKEN cookie. Both `startDate` and `endDate` (YYYY-MM-DD)
+  are required, `endDate >= startDate`, and the range must not exceed 366 days,
+  otherwise returns 400 (INVALID_TIME_RANGE).
+}
