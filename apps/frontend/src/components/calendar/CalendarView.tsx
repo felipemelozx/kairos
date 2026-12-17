@@ -21,6 +21,7 @@ import { TimeBlock } from '@/lib/time-blocks-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { CalendarViewMode, useCalendarStore } from '@/stores/calendar-store';
 import { useProjectsStore } from '@/stores/projects-store';
+import { useTimerStore } from '@/stores/timer-store';
 import { TimeBlockCard } from './TimeBlockCard';
 import { TimeBlockModal } from './TimeBlockModal';
 
@@ -84,6 +85,8 @@ export function CalendarView({
 }: CalendarViewProps = {}) {
   const userId = useAuthStore((s) => s.user?.id);
   const { projects, fetchProjects } = useProjectsStore();
+  const activeTimer = useTimerStore((s) => s.activeTimer);
+  const startTimer = useTimerStore((s) => s.startTimer);
   const {
     viewMode,
     selectedDate,
@@ -174,6 +177,60 @@ export function CalendarView({
 
   const activeSeries =
     editingBlock?.seriesId ? seriesById.get(editingBlock.seriesId) ?? null : null;
+
+  const defaultRenderBlockActions = (block: TimeBlock) => {
+    const isRunning = activeTimer?.timeBlockId === block.id;
+    return (
+      <button
+        type="button"
+        disabled={isRunning}
+        onClick={(event) => {
+          event.stopPropagation();
+          startTimer(block);
+        }}
+        className={
+          isRunning
+            ? 'rounded-lg border-2 border-brand-dark bg-brand-green px-2.5 py-1 text-xs font-bold text-ink shadow-nb-sm cursor-default'
+            : 'rounded-lg border-2 border-brand-dark bg-brand-peach px-2.5 py-1 text-xs font-bold text-ink shadow-nb-sm transition-transform hover:-translate-x-px hover:-translate-y-px hover:bg-[#ffcab0]'
+        }
+      >
+        {isRunning ? 'Running' : 'Start'}
+      </button>
+    );
+  };
+
+  const defaultRenderModalTimerAction = (block: TimeBlock) => {
+    const isRunning = activeTimer?.timeBlockId === block.id;
+    return (
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+            Execution Timer
+          </p>
+          <p className="text-sm font-medium text-ink">
+            {isRunning
+              ? 'Timer is currently running for this block.'
+              : 'Track real execution time for this block.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isRunning}
+          onClick={() => startTimer(block)}
+          className={
+            isRunning
+              ? 'inline-flex min-h-[40px] items-center justify-center rounded-xl border-2 border-brand-dark bg-brand-green px-4 py-1.5 text-sm font-bold text-ink shadow-nb-sm cursor-default'
+              : 'btn-nb-primary min-h-[40px] px-4 py-1.5 text-sm'
+          }
+        >
+          {isRunning ? 'Running' : 'Start'}
+        </button>
+      </div>
+    );
+  };
+
+  const resolvedBlockActions = renderBlockActions ?? defaultRenderBlockActions;
+  const resolvedModalTimerAction = renderModalTimerAction ?? defaultRenderModalTimerAction;
 
   return (
     <div className="min-h-screen bg-brand-light text-ink">
@@ -298,7 +355,7 @@ export function CalendarView({
                         project={block.projectId ? projectsById.get(block.projectId) ?? null : null}
                         onClick={openEditModal}
                         badgeSlot={renderBlockBadge?.(block)}
-                        actionsSlot={renderBlockActions?.(block)}
+                        actionsSlot={resolvedBlockActions(block)}
                       />
                     </li>
                   ))}
@@ -357,7 +414,7 @@ export function CalendarView({
                             }
                             onClick={openEditModal}
                             badgeSlot={renderBlockBadge?.(block)}
-                            actionsSlot={renderBlockActions?.(block)}
+                            actionsSlot={resolvedBlockActions(block)}
                           />
                         </li>
                       ))}
@@ -464,7 +521,7 @@ export function CalendarView({
           editingBlock && renderModalChecklist ? renderModalChecklist(editingBlock) : undefined
         }
         timerActionSlot={
-          editingBlock && renderModalTimerAction ? renderModalTimerAction(editingBlock) : undefined
+          editingBlock ? resolvedModalTimerAction(editingBlock) : undefined
         }
       />
     </div>

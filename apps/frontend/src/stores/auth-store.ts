@@ -46,6 +46,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: async () => {
     await authApi.logout();
+    try {
+      const { useTimerStore } = await import('@/stores/timer-store');
+      useTimerStore.getState().reset();
+    } catch {
+      // store import must never block logout
+    }
     set({ user: null, status: 'anonymous', isLoading: false });
   },
 
