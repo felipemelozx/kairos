@@ -1,13 +1,17 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TimeBlockModal } from './TimeBlockModal';
+import { ChecklistList } from '@/components/checklist/ChecklistList';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useChecklistStore } from '@/stores/checklist-store';
 import { Project } from '@/lib/projects-api';
 import { TimeBlock, TimeBlockSeries } from '@/lib/time-blocks-api';
 
 jest.mock('@/stores/calendar-store');
+jest.mock('@/stores/checklist-store');
 
 const mockUseCalendarStore = useCalendarStore as unknown as jest.Mock;
+const mockUseChecklistStore = useChecklistStore as unknown as jest.Mock;
 
 const sampleProject: Project = {
   id: 'project-1',
@@ -246,5 +250,47 @@ describe('TimeBlockModal', () => {
 
     expect(screen.getByText('Checklist Items Placeholder')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start Timer' })).toBeInTheDocument();
+  });
+
+  it('adds checklist item via Enter inside checklistSlot without submitting or closing TimeBlockModal', async () => {
+    const onClose = jest.fn();
+    const addItem = jest.fn().mockResolvedValue({
+      id: 'item-1',
+      timeBlockId: 'block-1',
+      title: 'Follow up',
+      done: false,
+      createdAt: '2026-10-05T09:00:00Z',
+    });
+    mockUseChecklistStore.mockReturnValue({
+      itemsByBlock: { 'block-1': [] },
+      loadingByBlock: { 'block-1': false },
+      errorByBlock: { 'block-1': null },
+      recentlyDeleted: null,
+      fetchItems: jest.fn().mockResolvedValue(undefined),
+      addItem,
+      toggleItem: jest.fn(),
+      deleteItem: jest.fn(),
+      undoDelete: jest.fn(),
+      dismissUndo: jest.fn(),
+    });
+
+    const user = userEvent.setup();
+    render(
+      <TimeBlockModal
+        isOpen
+        mode="edit"
+        block={singleBlock}
+        projects={[sampleProject]}
+        onClose={onClose}
+        checklistSlot={<ChecklistList timeBlockId={singleBlock.id} />}
+      />
+    );
+
+    const checklistInput = screen.getByLabelText('New checklist item');
+    await user.type(checklistInput, 'Follow up{Enter}');
+
+    expect(addItem).toHaveBeenCalledWith('block-1', 'Follow up');
+    expect(updateOccurrenceOnly).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

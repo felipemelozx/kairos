@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { CalendarView } from './CalendarView';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useChecklistStore } from '@/stores/checklist-store';
 import { useProjectsStore } from '@/stores/projects-store';
 import { TimeBlock } from '@/lib/time-blocks-api';
 import { Project } from '@/lib/projects-api';
@@ -13,11 +14,13 @@ jest.mock('next/navigation', () => ({
 }));
 jest.mock('@/stores/auth-store');
 jest.mock('@/stores/calendar-store');
+jest.mock('@/stores/checklist-store');
 jest.mock('@/stores/projects-store');
 
 const mockUsePathname = usePathname as jest.MockedFunction<typeof usePathname>;
 const mockUseAuthStore = useAuthStore as unknown as jest.Mock;
 const mockUseCalendarStore = useCalendarStore as unknown as jest.Mock;
+const mockUseChecklistStore = useChecklistStore as unknown as jest.Mock;
 const mockUseProjectsStore = useProjectsStore as unknown as jest.Mock;
 
 const sampleProject: Project = {
@@ -51,6 +54,8 @@ describe('CalendarView', () => {
   const fetchRange = jest.fn().mockResolvedValue(undefined);
   const fetchSeries = jest.fn().mockResolvedValue(undefined);
   const fetchProjects = jest.fn().mockResolvedValue(undefined);
+  const fetchSummariesForBlocks = jest.fn().mockResolvedValue(undefined);
+  const fetchChecklistItems = jest.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -65,6 +70,19 @@ describe('CalendarView', () => {
     mockUseProjectsStore.mockReturnValue({
       projects: [sampleProject],
       fetchProjects,
+    });
+    mockUseChecklistStore.mockReturnValue({
+      itemsByBlock: {},
+      loadingByBlock: {},
+      errorByBlock: {},
+      recentlyDeleted: null,
+      fetchItems: fetchChecklistItems,
+      fetchSummariesForBlocks,
+      addItem: jest.fn(),
+      toggleItem: jest.fn(),
+      deleteItem: jest.fn(),
+      undoDelete: jest.fn(),
+      dismissUndo: jest.fn(),
     });
     mockUseCalendarStore.mockReturnValue({
       viewMode: 'week',
@@ -164,5 +182,36 @@ describe('CalendarView', () => {
 
     await user.click(screen.getByRole('button', { name: /sprint planning/i }));
     expect(screen.getByRole('heading', { name: 'Edit Time Block' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Checklist' })).toBeInTheDocument();
+    expect(fetchChecklistItems).toHaveBeenCalledWith('block-1');
+  });
+
+  it('fetches checklist summaries for visible blocks and displays dynamic progress badge', () => {
+    mockUseChecklistStore.mockReturnValue({
+      ...mockUseChecklistStore(),
+      itemsByBlock: {
+        'block-1': [
+          {
+            id: 'item-1',
+            timeBlockId: 'block-1',
+            title: 'Agenda',
+            done: true,
+            createdAt: '2026-10-05T08:00:00Z',
+          },
+          {
+            id: 'item-2',
+            timeBlockId: 'block-1',
+            title: 'Notes',
+            done: false,
+            createdAt: '2026-10-05T08:05:00Z',
+          },
+        ],
+      },
+    });
+
+    render(<CalendarView />);
+
+    expect(fetchSummariesForBlocks).toHaveBeenCalledWith(['block-1']);
+    expect(screen.getByText('1/2 done')).toBeInTheDocument();
   });
 });
