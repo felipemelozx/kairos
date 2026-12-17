@@ -140,6 +140,14 @@ IDs de outro usuário retornam 404 (owner scoping, nunca 403).
 
 IDs de outro usuário retornam 404 (owner scoping, nunca 403).
 
+### Metrics
+
+> Requer ACCESS_TOKEN cookie (login/register primeiro).
+
+- **Get Review Metrics** - `GET /api/metrics/review?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` → 200
+  - Retorna totais planejados vs executados, delta, `activeDays`, `currentStreakDays`, `longestStreakDays`, `dailyBreakdown` e `projectBreakdown` no intervalo UTC inclusivo `[startDate, endDate]`
+  - 400 se `startDate`/`endDate` ausentes, `endDate < startDate` ou intervalo maior que 366 dias
+
 ## Como Usar
 
 ### 1. Registrar usuário
