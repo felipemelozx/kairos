@@ -16,10 +16,12 @@ import {
   startOfWeek,
 } from 'date-fns';
 import { AppHeader } from '@/components/AppHeader';
+import { ChecklistList } from '@/components/checklist/ChecklistList';
 import { Project } from '@/lib/projects-api';
 import { TimeBlock } from '@/lib/time-blocks-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { CalendarViewMode, useCalendarStore } from '@/stores/calendar-store';
+import { useChecklistStore } from '@/stores/checklist-store';
 import { useProjectsStore } from '@/stores/projects-store';
 import { TimeBlockCard } from './TimeBlockCard';
 import { TimeBlockModal } from './TimeBlockModal';
@@ -84,6 +86,7 @@ export function CalendarView({
 }: CalendarViewProps = {}) {
   const userId = useAuthStore((s) => s.user?.id);
   const { projects, fetchProjects } = useProjectsStore();
+  const { itemsByBlock, fetchSummariesForBlocks } = useChecklistStore();
   const {
     viewMode,
     selectedDate,
@@ -119,6 +122,30 @@ export function CalendarView({
   useEffect(() => {
     void fetchRange(visibleRange.from, visibleRange.to);
   }, [fetchRange, visibleRange.from, visibleRange.to]);
+
+  const blockIds = useMemo(() => blocks.map((block) => block.id), [blocks]);
+
+  useEffect(() => {
+    if (blockIds.length > 0) {
+      void fetchSummariesForBlocks(blockIds);
+    }
+  }, [blockIds, fetchSummariesForBlocks]);
+
+  const resolveBlockBadge = (block: TimeBlock): React.ReactNode => {
+    if (renderBlockBadge) {
+      return renderBlockBadge(block);
+    }
+    const items = itemsByBlock[block.id];
+    if (!items || items.length === 0) {
+      return undefined;
+    }
+    const doneCount = items.filter((item) => item.done).length;
+    return (
+      <span className="status-badge neutral px-2 py-0.5 text-[10px]">
+        {doneCount}/{items.length} done
+      </span>
+    );
+  };
 
   const projectsById = useMemo(() => {
     const map = new Map<string, Project>();
@@ -297,7 +324,7 @@ export function CalendarView({
                         block={block}
                         project={block.projectId ? projectsById.get(block.projectId) ?? null : null}
                         onClick={openEditModal}
-                        badgeSlot={renderBlockBadge?.(block)}
+                        badgeSlot={resolveBlockBadge(block)}
                         actionsSlot={renderBlockActions?.(block)}
                       />
                     </li>
@@ -356,7 +383,7 @@ export function CalendarView({
                               block.projectId ? projectsById.get(block.projectId) ?? null : null
                             }
                             onClick={openEditModal}
-                            badgeSlot={renderBlockBadge?.(block)}
+                            badgeSlot={resolveBlockBadge(block)}
                             actionsSlot={renderBlockActions?.(block)}
                           />
                         </li>
@@ -461,7 +488,11 @@ export function CalendarView({
         defaultDate={createDefaultDate}
         onClose={closeModal}
         checklistSlot={
-          editingBlock && renderModalChecklist ? renderModalChecklist(editingBlock) : undefined
+          editingBlock
+            ? renderModalChecklist
+              ? renderModalChecklist(editingBlock)
+              : <ChecklistList timeBlockId={editingBlock.id} />
+            : undefined
         }
         timerActionSlot={
           editingBlock && renderModalTimerAction ? renderModalTimerAction(editingBlock) : undefined
