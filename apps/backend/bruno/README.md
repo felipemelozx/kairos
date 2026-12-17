@@ -96,8 +96,8 @@ IDs de outro usuário retornam 404 (owner scoping, nunca 403).
 - **List By Range** - `GET /api/time-blocks?from=...&to=...` → 200
   - Ambos juntos, `to` após `from`, senão 400
 - **Get Time Block** - `GET /api/time-blocks/:blockId` → 200/404
-- **Update Time Block** - `PATCH /api/time-blocks/:blockId` → 200 (partial update)
-- **Delete Time Block** - `DELETE /api/time-blocks/:blockId` → 200 (soft delete)
+- **Update Time Block** - `PATCH /api/time-blocks/:blockId` → 200 (partial update; single-occurrence override detaches `seriesId = null` and sets `isOverride = true`)
+- **Delete Time Block** - `DELETE /api/time-blocks/:blockId` → 200 (soft delete, including single-occurrence deletion from a series)
 
 IDs de outro usuário retornam 404 (owner scoping, nunca 403).
 

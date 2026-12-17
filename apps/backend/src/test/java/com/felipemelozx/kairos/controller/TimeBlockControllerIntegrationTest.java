@@ -1,9 +1,11 @@
 package com.felipemelozx.kairos.controller;
 
 import com.felipemelozx.kairos.dto.request.CreateProjectRequest;
+import com.felipemelozx.kairos.dto.request.CreateSeriesRequest;
 import com.felipemelozx.kairos.dto.request.CreateTimeBlockRequest;
 import com.felipemelozx.kairos.dto.request.LoginRequest;
 import com.felipemelozx.kairos.dto.request.RegisterRequest;
+import com.felipemelozx.kairos.dto.request.SeriesPatternRequest;
 import com.felipemelozx.kairos.dto.request.UpdateTimeBlockRequest;
 import com.felipemelozx.kairos.dto.response.ApiResponse;
 import com.felipemelozx.kairos.entity.TimeBlock;
@@ -26,6 +28,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -182,6 +186,39 @@ class TimeBlockControllerIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(data(response).get("title")).isEqualTo("Renamed");
+    }
+
+    @Test
+    void shouldMarkSeriesOccurrenceAsOverrideAndDetachWhenUpdated() {
+        LoginSession session = login(uniqueEmail());
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        ResponseEntity<ApiResponse> seriesResponse = restTemplate.postForEntity("/time-block-series",
+                new HttpEntity<>(new CreateSeriesRequest("Daily Standup", null,
+                        today.plusDays(1), today.plusDays(2),
+                        new SeriesPatternRequest("DAILY", null, null, "09:00", 30)),
+                        mutationHeaders(session)),
+                ApiResponse.class);
+        assertThat(seriesResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String seriesId = (String) data(seriesResponse).get("id");
+
+        ResponseEntity<ApiResponse> listResponse = restTemplate.exchange("/time-blocks", HttpMethod.GET,
+                new HttpEntity<>(readHeaders(session)), ApiResponse.class);
+        List<Map<String, Object>> blocks = listData(listResponse);
+        assertThat(blocks).hasSize(2);
+        String firstOccurrenceId = (String) blocks.get(0).get("id");
+        assertThat(blocks.get(0).get("seriesId")).isEqualTo(seriesId);
+
+        ResponseEntity<ApiResponse> patchResponse = restTemplate.exchange("/time-blocks/" + firstOccurrenceId,
+                HttpMethod.PATCH,
+                new HttpEntity<>(new UpdateTimeBlockRequest("Override Standup", null, null, null),
+                        mutationHeaders(session)),
+                ApiResponse.class);
+
+        assertThat(patchResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> updated = data(patchResponse);
+        assertThat(updated.get("title")).isEqualTo("Override Standup");
+        assertThat(updated.get("isOverride")).isEqualTo(true);
+        assertThat(updated.get("seriesId")).isNull();
     }
 
     @Test

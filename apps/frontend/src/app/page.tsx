@@ -133,8 +133,14 @@ export default function HomePage() {
                 <p className="text-lg font-medium text-ink mb-1">{user.name}</p>
                 <p className="text-sm text-ink-secondary mb-6 break-words [overflow-wrap:anywhere]">{user.email}</p>
                 <Link
-                  href="/projects"
+                  href="/calendar"
                   className="btn-persuade mb-3 w-full text-base"
+                >
+                  Calendar <span aria-hidden="true">→</span>
+                </Link>
+                <Link
+                  href="/projects"
+                  className="btn-nb-secondary mb-3 min-h-[48px] w-full text-base"
                 >
                   Projects <span aria-hidden="true">→</span>
                 </Link>

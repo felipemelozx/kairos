@@ -24,8 +24,6 @@ public class TimeBlockService {
 
     private static final Logger log = LoggerFactory.getLogger(TimeBlockService.class);
     private static final int MAX_TITLE_LENGTH = 200;
-    private static final String SERIES_OCCURRENCE_MANAGED_MSG =
-            "Series occurrences are managed via /api/time-block-series (single-occurrence edit is out of scope)";
 
     private final TimeBlockRepository timeBlockRepository;
     private final ProjectRepository projectRepository;
@@ -124,9 +122,6 @@ public class TimeBlockService {
             return Result.err(ErrorCode.NOT_FOUND, "Time block not found");
         }
         TimeBlock block = maybeBlock.get();
-        if (block.getSeriesId() != null) {
-            return Result.err(ErrorCode.INVALID_SERIES_RANGE, SERIES_OCCURRENCE_MANAGED_MSG);
-        }
 
         if (request.title() != null) {
             Result<Void> titleCheck = validateTitle(request.title());
@@ -163,6 +158,10 @@ public class TimeBlockService {
         if (request.projectId() != null) {
             block.setProjectId(request.projectId());
         }
+        if (block.getSeriesId() != null) {
+            block.setOverride(true);
+            block.setSeriesId(null);
+        }
 
         TimeBlock saved = timeBlockRepository.save(block);
         log.info("Time block updated: id={}, userId={}", saved.getId(), userId);
@@ -175,9 +174,6 @@ public class TimeBlockService {
         var existing = timeBlockRepository.findByIdAndUserIdAndDeletedAtIsNull(id, userId);
         if (existing.isEmpty()) {
             return Result.err(ErrorCode.NOT_FOUND, "Time block not found");
-        }
-        if (existing.get().getSeriesId() != null) {
-            return Result.err(ErrorCode.INVALID_SERIES_RANGE, SERIES_OCCURRENCE_MANAGED_MSG);
         }
 
         timeBlockRepository.softDeleteByIdAndUserId(id, userId, Instant.now());

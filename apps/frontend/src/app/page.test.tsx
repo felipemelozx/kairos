@@ -63,7 +63,7 @@ describe('HomePage', () => {
     expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument();
   });
 
-  it('renders a Projects link when logged in', () => {
+  it('renders a Projects link and a Calendar link when logged in', () => {
     mockUseAuthStore.mockReturnValue({
       user: { id: '1', email: 'test@example.com', name: 'Test User', provider: 'LOCAL', active: true, createdAt: '2026-01-01', avatarUrl: null },
       isLoading: false,
@@ -71,6 +71,10 @@ describe('HomePage', () => {
     });
     render(<HomePage />);
 
+    expect(screen.getByRole('link', { name: /calendar/i })).toHaveAttribute(
+      'href',
+      '/calendar'
+    );
     expect(screen.getByRole('link', { name: /projects/i })).toHaveAttribute(
       'href',
       '/projects'
