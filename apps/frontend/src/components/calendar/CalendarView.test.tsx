@@ -5,6 +5,7 @@ import { CalendarView } from './CalendarView';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useProjectsStore } from '@/stores/projects-store';
+import { useTimerStore } from '@/stores/timer-store';
 import { TimeBlock } from '@/lib/time-blocks-api';
 import { Project } from '@/lib/projects-api';
 
@@ -54,6 +55,8 @@ describe('CalendarView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    window.sessionStorage.clear();
+    useTimerStore.getState().reset();
     mockUsePathname.mockReturnValue('/calendar');
     mockUseAuthStore.mockImplementation((selector?: (state: { user: { id: string; name: string }; logout: jest.Mock }) => unknown) => {
       const state = {
@@ -164,5 +167,58 @@ describe('CalendarView', () => {
 
     await user.click(screen.getByRole('button', { name: /sprint planning/i }));
     expect(screen.getByRole('heading', { name: 'Edit Time Block' })).toBeInTheDocument();
+  });
+
+  it('starts timer from TimeBlockCard Start button without opening edit modal and shows Running', async () => {
+    const user = userEvent.setup();
+    const futureBlock: TimeBlock = {
+      ...sampleBlock,
+      startDateTime: '2099-10-05T09:00:00.000Z',
+      endDateTime: '2099-10-05T10:30:00.000Z',
+    };
+    mockUseCalendarStore.mockReturnValue({
+      ...mockUseCalendarStore(),
+      viewMode: 'today',
+      selectedDate: '2099-10-05',
+      blocks: [futureBlock],
+    });
+
+    render(<CalendarView />);
+
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Running' })).toBeDisabled();
+    expect(useTimerStore.getState().activeTimer?.timeBlockId).toBe(futureBlock.id);
+  });
+
+  it('renders Start button inside Edit Time Block modal without submitting the form', async () => {
+    const user = userEvent.setup();
+    const futureBlock: TimeBlock = {
+      ...sampleBlock,
+      startDateTime: '2099-10-05T09:00:00.000Z',
+      endDateTime: '2099-10-05T10:30:00.000Z',
+    };
+    const updateOccurrenceOnly = jest.fn();
+    mockUseCalendarStore.mockReturnValue({
+      ...mockUseCalendarStore(),
+      viewMode: 'today',
+      selectedDate: '2099-10-05',
+      blocks: [futureBlock],
+      updateOccurrenceOnly,
+    });
+
+    render(<CalendarView />);
+
+    await user.click(screen.getByRole('button', { name: /sprint planning/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+
+    const modalButtons = screen.getAllByRole('button', { name: 'Start' });
+    await user.click(modalButtons[modalButtons.length - 1]);
+
+    expect(updateOccurrenceOnly).not.toHaveBeenCalled();
+    expect(useTimerStore.getState().activeTimer?.timeBlockId).toBe(futureBlock.id);
+    expect(screen.getAllByRole('button', { name: 'Running' }).length).toBeGreaterThanOrEqual(1);
   });
 });

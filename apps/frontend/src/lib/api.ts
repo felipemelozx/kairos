@@ -85,9 +85,11 @@ async function notifySessionExpired(): Promise<void> {
     const { useAuthStore } = await import('@/stores/auth-store');
     const { useProjectsStore } = await import('@/stores/projects-store');
     const { useCalendarStore } = await import('@/stores/calendar-store');
+    const { useTimerStore } = await import('@/stores/timer-store');
     useAuthStore.getState().markSessionExpired();
     useProjectsStore.getState().reset();
     useCalendarStore.getState().reset();
+    useTimerStore.getState().reset();
   } catch {
     // store import must never break error propagation
   }

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
+import { GlobalTimerBar } from '@/components/execution/GlobalTimerBar';
+import { TimerCompletionDialog } from '@/components/execution/TimerCompletionDialog';
 import { useAuthStore } from '@/stores/auth-store';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -10,5 +12,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchMe();
   }, [fetchMe]);
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <GlobalTimerBar />
+      <TimerCompletionDialog />
+    </>
+  );
 }
